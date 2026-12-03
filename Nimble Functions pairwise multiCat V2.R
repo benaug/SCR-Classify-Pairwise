@@ -169,17 +169,18 @@ zSampler <- nimbleFunction(
 )
 
 #Log density of one pairwise score, match type q (1 = same ID, 2 = different ID).
-#Categorical score s in 1:n.cat, same as dcat(s, pi.match[q,1:n.cat]).
+#Categorical score s in 1:n.cat from classifier o, same as dcat(s, pi.match[o,q,1:n.cat]).
+#pi.match is [classifier, match type, category]; the model decides whether classifiers share parameters.
 pairLogDens <- nimbleFunction(
-  run = function(s = double(0), q = double(0), pi.match = double(2)) {
+  run = function(s = double(0), q = double(0), o = double(0), pi.match = double(3)) {
     returnType(double(0))
-    return(log(pi.match[q,s]))
+    return(log(pi.match[o,q,s]))
   }
 )
 
 #Same pairs and classifiers as the old scores[o,i,j] nodes (upper triangle); NA scores are skipped.
 dPairScores <- nimbleFunction(
-  run = function(x = double(0), pi.match = double(2), ID = double(1), scores = double(3),
+  run = function(x = double(0), pi.match = double(3), ID = double(1), scores = double(3),
                  n.samples = integer(0), n.classifiers = integer(0), log = integer(0)) {
     returnType(double(0))
     logProb <- 0
@@ -191,7 +192,7 @@ dPairScores <- nimbleFunction(
         }
         for(o in 1:n.classifiers){
           if(!is.na(scores[o,l1,l2])){
-            logProb <- logProb + pairLogDens(s=scores[o,l1,l2], q=q, pi.match=pi.match)
+            logProb <- logProb + pairLogDens(s=scores[o,l1,l2], q=q, o=o, pi.match=pi.match)
           }
         }
       }
@@ -206,7 +207,7 @@ dPairScores <- nimbleFunction(
 
 #used to make nimble happy, not used.
 rPairScores <- nimbleFunction(
-  run = function(n = integer(0), pi.match = double(2), ID = double(1), scores = double(3),
+  run = function(n = integer(0), pi.match = double(3), ID = double(1), scores = double(3),
                  n.samples = integer(0), n.classifiers = integer(0)) {
     returnType(double(0))
     return(0)
@@ -302,7 +303,7 @@ IDSampler <- nimbleFunction(
     #Reads the upper triangle only and skips NA scores.
     sameLLR = function(j = double(0), ID = double(1)) {
       returnType(double(0))
-      pm <- model$pi.match
+      pm <- model$pi.match.use
       out <- 0
       for(m in 1:n.samples){
         if(m!=j){
@@ -311,8 +312,8 @@ IDSampler <- nimbleFunction(
             b <- max(j,m)
             for(o in 1:n.classifiers){
               if(!is.na(scores[o,a,b])){
-                out <- out + pairLogDens(s=scores[o,a,b],q=1,pi.match=pm) -
-                  pairLogDens(s=scores[o,a,b],q=2,pi.match=pm)
+                out <- out + pairLogDens(s=scores[o,a,b],q=1,o=o,pi.match=pm) -
+                  pairLogDens(s=scores[o,a,b],q=2,o=o,pi.match=pm)
               }
             }
           }

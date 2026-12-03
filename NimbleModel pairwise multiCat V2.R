@@ -12,7 +12,26 @@ NimModel <- nimbleCode({
     }
     pi.match[m,1:n.cat] ~ ddirch(alpha.match[m,1:n.cat])
   }
-  
+  #pi.match.use is [classifier, match type, category], used by the score likelihood.
+  #shared across classifiers: every classifier uses the same pi.match
+  for(o in 1:n.classifiers){
+    for(m in 1:2){
+      pi.match.use[o,m,1:n.cat] <- pi.match[m,1:n.cat]
+    }
+  }
+  #to allow classifier-specific parameters, replace the two loops above with:
+  # for(m in 1:2){
+  #   for(c in 1:n.cat){
+  #     alpha.match[m,c] <- 1
+  #   }
+  # }
+  # for(o in 1:n.classifiers){
+  #   for(m in 1:2){
+  #     pi.match[o,m,1:n.cat] ~ ddirch(alpha.match[m,1:n.cat])
+  #     pi.match.use[o,m,1:n.cat] <- pi.match[o,m,1:n.cat]
+  #   }
+  # }
+
   #--------------------------------------------------------------
   lambda <- D*area #expected N
   N ~ dpois(lambda) #realized N
@@ -23,7 +42,7 @@ NimModel <- nimbleCode({
     y.true[i,1:J] ~ dPoissonVector(lam=lam[i,1:J]*K1D[1:J],z=z[i]) #vectorized obs mod
   }
   #Pairwise sample-level match scores, all upper-triangle scores for all classifiers in one node
-  scores.dummy ~ dPairScores(pi.match=pi.match[1:2,1:n.cat],ID=ID[1:n.samples],
+  scores.dummy ~ dPairScores(pi.match=pi.match.use[1:n.classifiers,1:2,1:n.cat],ID=ID[1:n.samples],
                              scores=scores[1:n.classifiers,1:n.samples,1:n.samples],
                              n.samples=n.samples,n.classifiers=n.classifiers)
   #latent ID derived variables
