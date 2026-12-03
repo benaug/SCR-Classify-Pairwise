@@ -164,7 +164,7 @@ end.time-start.time2 # post-compilation run time
 
 
 library(coda)
-mvSamples = as.matrix(Cmcmc$mvSamples)
+mvSamples <- as.matrix(Cmcmc$mvSamples)
 plot(mcmc(mvSamples[50:nrow(mvSamples),])) #discarding some burnin here. Can't plot 1st sample which is all NA
 
 lambda #target expected abundance

@@ -1,4 +1,11 @@
 #This script considers categorical match scores and multiple classifiers (ML/AI/humans/etc.)
+
+#BA note to self, seems like this model relies strongly on fixed pi.match across samples.
+#e.g., consider categorical scores for humans linking photos of left and right flanks.
+#left-only and right-only can be linked with one probability, but left and right flanks
+#cannot be linked. Could use pairwise scores on each flank, then 2flank SPIM them together.
+#Or maybe formulate as sample-level covariate for pi.match
+
 source("sim.pairwise.multiCat.R")
 library(nimble) #need nimble for data simulator, loading here
 
@@ -186,14 +193,14 @@ Cmodel <- compileNimble(Rmodel)
 Cmcmc <- compileNimble(Rmcmc, project = Rmodel)
 
 # Run the model.
-start.time2<-Sys.time()
+start.time2 <- Sys.time()
 Cmcmc$run(2000,reset=FALSE) #can keep running this line to extend run
-end.time<-Sys.time()
+end.time <- Sys.time()
 end.time-start.time  # total time for compilation, replacing samplers, and fitting
 end.time-start.time2 # post-compilation run time
 
 library(coda)
-mvSamples = as.matrix(Cmcmc$mvSamples)
+mvSamples <- as.matrix(Cmcmc$mvSamples)
 plot(mcmc(mvSamples[500:nrow(mvSamples),])) #discarding some burnin here. Can't plot 1st sample which is all NA
 
 lambda #target expected abundance
