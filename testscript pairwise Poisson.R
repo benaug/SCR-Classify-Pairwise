@@ -112,7 +112,7 @@ for(i in 2:n.samples){
 
 calcNodes.match.type <- Rmodel$expandNodeNames("match.type")
 calcNodes.all <- c(calcNodes.y.true,calcNodes.match.type,calcNodes.scores)
-conf$addSampler(target = paste0("y.true[1:",M,",1:",K,"]"),
+conf$addSampler(target = paste0("y.true[1:",M,",1:",J,"]"),
                 type = 'IDSampler',control = list(M=M,J=J,n.samples=nimbuild$n.samples,
                                                   map.score=map.score,
                                                   this.j=data$this.j,
