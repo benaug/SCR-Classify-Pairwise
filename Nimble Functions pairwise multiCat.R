@@ -78,21 +78,32 @@ zSampler <- nimbleFunction(
     calcNodes <- control$calcNodes
   },
   run = function() {
+    #build lists once per sweep using current latent IDs
+    z.on <- rep(0,M)
+    z.off <- rep(0,M)
+    non.curr <- 0
+    noff.curr <- 0
+    for(i in 1:M){
+      if(model$capcounts[i]==0){
+        if(model$z[i]==1){
+          non.curr <- non.curr+1
+          z.on[non.curr] <- i
+        }else{
+          noff.curr <- noff.curr+1
+          z.off[noff.curr] <- i
+        }
+      }
+    }
     for(up in 1:z.ups){ #how many updates per iteration?
       #propose to add/subtract 1
       updown <- rbinom(1,1,0.5) #p=0.5 is symmetric. If you change this, must account for asymmetric proposal
-      reject <- FALSE #we auto reject if you select a detected call
       if(updown==0){#subtract
-        # find all z's currently on
-        z.on <- which(model$z==1)
-        n.z.on <- length(z.on)
-        pick <- rcat(1,rep(1/n.z.on,n.z.on)) #select one of these individuals
-        pick <- z.on[pick]
-        #prereject turning off individuals currently allocated samples
-        if(model$capcounts[pick]>0){#is this an individual with samples?
-          reject <- TRUE
-        }
-        if(!reject){
+        #sample only undetected included individuals
+        non.init <- non.curr
+        if(non.init>0){
+          pick.pos <- rcat(1,rep(1/non.init,non.init))
+          pick <- z.on[pick.pos]
+          N.init <- model$N[1]
           #get initial logprobs for N and y
           lp.initial.N <- model$getLogProb(N.node)
           lp.initial.y <- model$getLogProb(y.nodes[pick])
@@ -109,13 +120,19 @@ zSampler <- nimbleFunction(
           lp.proposed.y <- model$calculate(y.nodes[pick]) #will always be 0
 
           #MH step
-          log_MH_ratio <- (lp.proposed.N + lp.proposed.y) - (lp.initial.N + lp.initial.y)
+          log_MH_ratio <- (lp.proposed.N + lp.proposed.y) - (lp.initial.N + lp.initial.y) + log(non.init/N.init) #removal proposal correction
           accept <- decide(log_MH_ratio)
 
           if(accept) {
             mvSaved["N",1][1] <<- model[["N"]]
             mvSaved["lam",1][pick,] <<- model[["lam"]][pick,]
             mvSaved["z",1][pick] <<- model[["z"]][pick]
+            #move accepted individual from on list to off list.
+            z.on[pick.pos] <- z.on[non.curr]
+            z.on[non.curr] <- 0
+            non.curr <- non.curr-1
+            noff.curr <- noff.curr+1
+            z.off[noff.curr] <- pick
           }else{
             model[["N"]] <<- mvSaved["N",1][1]
             model[["lam"]][pick,] <<- mvSaved["lam",1][pick,]
@@ -125,11 +142,10 @@ zSampler <- nimbleFunction(
           }
         }
       }else{#add
-        if(model$N[1] < M){ #cannot update if z maxed out. Need to raise M
-          z.off <- which(model$z==0)
-          n.z.off <- length(z.off)
-          pick <- rcat(1,rep(1/n.z.off,n.z.off)) #select one of these individuals
-          pick <- z.off[pick]
+        if(noff.curr>0){
+          pick.pos <- rcat(1,rep(1/noff.curr,noff.curr))
+          pick <- z.off[pick.pos]
+          N.init <- model$N[1]
           #get initial logprobs for N and y
           lp.initial.N <- model$getLogProb(N.node)
           lp.initial.y <- model$getLogProb(y.nodes[pick]) #will always be 0
@@ -146,12 +162,18 @@ zSampler <- nimbleFunction(
           lp.proposed.y <- model$calculate(y.nodes[pick])
           
           #MH step
-          log_MH_ratio <- (lp.proposed.N + lp.proposed.y) - (lp.initial.N + lp.initial.y)
+          log_MH_ratio <- (lp.proposed.N + lp.proposed.y) - (lp.initial.N + lp.initial.y) + log((N.init+1)/(non.curr+1)) # addition proposal correction
           accept <- decide(log_MH_ratio)
           if(accept) {
             mvSaved["N",1][1] <<- model[["N"]]
             mvSaved["lam",1][pick,] <<- model[["lam"]][pick,]
             mvSaved["z",1][pick] <<- model[["z"]][pick]
+            #move accepted individual from off list to on list.
+            z.off[pick.pos] <- z.off[noff.curr]
+            z.off[noff.curr] <- 0
+            noff.curr <- noff.curr-1
+            non.curr <- non.curr+1
+            z.on[non.curr] <- pick
           }else{
             model[["N"]] <<- mvSaved["N",1][1]
             model[["lam"]][pick,] <<- mvSaved["lam",1][pick,]
