@@ -147,7 +147,7 @@ The joint sampler extends the classical CR split-merge algorithm to jointly chan
 
 $$\log\left(\frac{A h}{2\pi\sigma_{\mathrm{anchor}}^2}\right)-\frac{h\|\bar x_a-\bar x_b\|^2}{2\sigma_{\mathrm{anchor}}^2}.$$
 
-This approximation comes from integrating products of half-normal kernels over an unbounded plane with uniform AC density $1/A$. It ignores the bounded state space and nondetections and is used only to construct proposals. The score LLR uses fixed `score.init` and the spatial term uses fixed initial `sigma.anchor`. Neither depends on current IDs or current MCMC parameters. `sm.anchor.spatial` controls the contribution of spatial information to the anchor weights. The anchor mixture uses uniform weights, weights favoring uncertain matches, and weights favoring probable matches, with a positive uniform component retaining support. Incompatible anchors are excluded; orientations are equiprobable. The selection probabilities cancel conditional on the ordered anchor pair and mixture component.
+This approximation comes from integrating products of half-normal kernels over an unbounded plane with uniform AC density $1/A$. It ignores the bounded state space and nondetections and is used only to construct proposals. The score LLR uses fixed `score.init` and the spatial term uses fixed initial `sigma.anchor`. Neither depends on current IDs or current MCMC parameters. `sm.anchor.spatial` controls the contribution of spatial information to the anchor weights. The mixture uses uniform weights and weights favoring probable matches, the latter proportional to `plogis()` of the combined score and spatial log weights. The default mixture probabilities are 0.05 and 0.95, respectively, with a positive uniform component retaining support. Incompatible anchors are excluded; orientations are equiprobable. The selection probabilities cancel conditional on the ordered anchor pair and mixture component.
 
 **2. Split and merge proposals.** If both anchors have the same identity, choose an excluded ID uniformly and propose a split; if none is available, reject. Otherwise propose a merge retaining the first anchor's ID and deactivating the second's. Reject merges that violate any cross-component validation or Bernoulli cell constraint. Allocate non-anchor components in a fixed component order, using their summed score LLRs to the two partial groups plus a spatial contribution calculated from their running capture centroids. For assignment to side `a`, the spatial part of the proposal log weight, up to a common constant, is
 
@@ -176,8 +176,7 @@ The testscript settings include:
 ```r
 use.SM <- TRUE
 sm.ups <- 100
-sm.anchor.probs <- c(0.05,0.10,0.85)
-sm.anchor.c <- 0.5
+sm.anchor.probs <- c(0.05,0.95) #uniform, match-favoring
 sm.anchor.spatial <- 1
 sm.spatial <- 1
 sm.ac.scale <- 1.5
@@ -186,7 +185,7 @@ id.uniform <- 0.05
 sm.report <- 0
 ```
 
-The proposal scales and mixture weights are starting values, not empirically optimized settings. Diagnostics report attempts, acceptances and MH probabilities for splits and merges using uniform weights, weights favoring uncertain matches, or weights favoring probable matches. If no compatible anchor pairs are available, split–merge proposals are disabled.
+The proposal scales and mixture weights are starting values, not empirically optimized settings. Diagnostics report attempts, acceptances and MH probabilities for splits and merges using uniform weights or weights favoring probable matches. If no compatible anchor pairs are available, split–merge proposals are disabled.
 
 `sm.anchor.spatial=0` recovers score-only anchor weighting; `sm.spatial=0` recovers score-only sequential allocation, but the AC proposals remain spatially informed. Diagnostics include rejected incompatible merges and splits at `N=M`.
 
@@ -321,6 +320,8 @@ These checks rely on adequate mixing and a Markov chain CLT. No finite-chain tes
 ### Testing status
 
 All 36 full configurations passed the automated autocorrelation-adjusted assessment before the latest encounter-history restructuring. The current explicit `M x J` and `M x J x K` representations and revised operation inputs require renewed compilation and posterior testing; the earlier results do not verify those changes.
+
+The current two-strategy split–merge anchor mixture (5% uniform, 95% match-favoring) requires renewed posterior testing; previous test results used the three-strategy implementation.
 
 ## Related work and repositories
 

@@ -283,7 +283,7 @@ Rmodel <- nimbleModel(NimModel,constants=setup$constants,data=setup$Nimdata,init
 stopifnot(is.finite(Rmodel$calculate()))
 conf <- configureMCMC(Rmodel,nodes=NULL,monitors=c("N","ID"),useConjugacy=FALSE)
 configure.SCR.samplers(conf,Rmodel,nimbuild,score.init,sigma.anchor=sigma,samplers=samplers,
-  z.ups=3,sm.ups=3,sm.anchor.probs=c(1,1,1),s.scale=sigma)
+  z.ups=3,sm.ups=3,sm.anchor.probs=c(0.05,0.95),s.scale=sigma)
 if("SM" %in% samplers){
   sm.idx <- which(vapply(conf$getSamplers(),function(x){
     return(x$name)

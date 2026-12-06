@@ -597,9 +597,9 @@ IDSamplerSM <- nimbleFunction(
     anchor.cdf <- control$sm.anchor.cdf
     n.pairs <- nrow(anchor.pairs)
 
-    #Rows: uniform split/merge, ambiguous split/merge, match-favoring split/merge.
+    #Rows: uniform split/merge, match-favoring split/merge.
     #Columns: attempts (including incompatible merges and splits at N=M), accepted, sum MH probabilities.
-    diagnostics <- matrix(0,6,3)
+    diagnostics <- matrix(0,4,3)
   },
   run = function(){
     if(n.groups<2|sm.ups<1){
@@ -647,7 +647,7 @@ IDSamplerSM <- nimbleFunction(
         hi <- n.pairs
         while(lo<hi){
           mid <- floor((lo+hi)/2)
-          if(u<anchor.cdf[mid,method-1]){
+          if(u<anchor.cdf[mid,1]){
             hi <- mid
           }else{
             lo <- mid+1
@@ -944,7 +944,7 @@ IDSamplerSM <- nimbleFunction(
     calls <<- calls+1
     if(sm.report>0){
       if(calls %% sm.report==0){
-        print("IDSamplerSM: uniform S/M, ambiguous S/M, match-favoring S/M; attempts, accepted, sum MH probability")
+        print("IDSamplerSM: uniform S/M, match-favoring S/M; attempts, accepted, sum MH probability")
         print(diagnostics)
       }
     }
@@ -973,7 +973,7 @@ IDSamplerSM <- nimbleFunction(
     },
     resetDiagnostics = function(){
       calls <<- 0
-      for(i in 1:6){
+      for(i in 1:4){
         for(j in 1:3){
           diagnostics[i,j] <<- 0
         }
@@ -1138,11 +1138,11 @@ sSampler <- nimbleFunction(
 
 #State-independent anchor mixture. Initial sigma and score parameters remain
 #fixed in this calculation; both ordered anchor orientations are equiprobable.
-prepare.SM.anchors <- function(nimbuild,score.init,sigma.anchor,sm.anchor.probs=c(0.05,0.10,0.85),
-                               sm.anchor.c=0.5,sm.anchor.spatial=1){
+prepare.SM.anchors <- function(nimbuild,score.init,sigma.anchor,sm.anchor.probs=c(0.05,0.95),
+                               sm.anchor.spatial=1){
   data <- nimbuild$data
-  if(length(sm.anchor.probs)!=3||any(!is.finite(sm.anchor.probs))||any(sm.anchor.probs<0)||
-     sm.anchor.probs[1]<=0||length(sm.anchor.c)!=1||!is.finite(sm.anchor.c)||sm.anchor.c<0||
+  if(length(sm.anchor.probs)!=2||any(!is.finite(sm.anchor.probs))||any(sm.anchor.probs<0)||
+     sm.anchor.probs[1]<=0||
      length(sm.anchor.spatial)!=1||!is.finite(sm.anchor.spatial)||sm.anchor.spatial<0||
      length(sigma.anchor)!=1||!is.finite(sigma.anchor)||sigma.anchor<=0){
     stop("Invalid anchor settings; retain positive uniform anchor probability.")
@@ -1152,7 +1152,7 @@ prepare.SM.anchors <- function(nimbuild,score.init,sigma.anchor,sm.anchor.probs=
   pairs <- which(upper.tri(nimbuild$incompatible)&nimbuild$incompatible==0,arr.ind=TRUE)
   if(nrow(pairs)==0){
     return(list(sm.anchor.probs=sm.anchor.probs,sm.anchor.pairs=matrix(c(1,1),1,2),
-                sm.anchor.cdf=matrix(1,1,2),has.pairs=FALSE))
+                sm.anchor.cdf=matrix(1,1,1),has.pairs=FALSE))
   }
   llr <- numeric(nrow(pairs))
   for(r in seq_len(nrow(pairs))){
@@ -1170,11 +1170,9 @@ prepare.SM.anchors <- function(nimbuild,score.init,sigma.anchor,sm.anchor.probs=
   if(any(!is.finite(llr))){
     stop("Anchor evidence must be finite.")
   }
-  wa <- -sm.anchor.c*abs(llr)
   wm <- plogis(llr,log.p=TRUE)
-  wa <- exp(wa-max(wa))
   wm <- exp(wm-max(wm))
-  cdf <- cbind(cumsum(wa/sum(wa)),cumsum(wm/sum(wm)))
+  cdf <- matrix(cumsum(wm/sum(wm)),ncol=1)
   cdf[nrow(cdf),] <- 1
   return(list(sm.anchor.probs=sm.anchor.probs,sm.anchor.pairs=unname(pairs),sm.anchor.cdf=cdf,has.pairs=TRUE))
 }
@@ -1234,7 +1232,7 @@ setup.SCR.model <- function(nimbuild,inits,score.init,validated=FALSE,score.grou
 #Restrict parameter samplers using configureMCMC(nodes=...) before calling this.
 configure.SCR.samplers <- function(conf,Rmodel,nimbuild,score.init,sigma.anchor,
                                    samplers=c("ID","Z","SM"),z.ups=round(nimbuild$M*0.5),
-                                   sm.ups=100,sm.report=0,sm.anchor.probs=c(0.05,0.10,0.85),sm.anchor.c=0.5,
+                                   sm.ups=100,sm.report=0,sm.anchor.probs=c(0.05,0.95),
                                    sm.anchor.spatial=1,sm.spatial=1,sm.ac.scale=1.5,sm.ac.uniform=0.1,
                                    id.uniform=0.05,s.scale=0.5){
   M <- nimbuild$M
@@ -1276,7 +1274,7 @@ configure.SCR.samplers <- function(conf,Rmodel,nimbuild,score.init,sigma.anchor,
     lam.nodes=lam.nodes,N.node=N.node,z.nodes=Rmodel$expandNodeNames("z"),
     calcNodes=c(N.node,lam.nodes,y.nodes)),silent=TRUE)
   if("SM" %in% samplers){
-    anchors <- prepare.SM.anchors(nimbuild,score.init,sigma.anchor,sm.anchor.probs,sm.anchor.c,sm.anchor.spatial)
+    anchors <- prepare.SM.anchors(nimbuild,score.init,sigma.anchor,sm.anchor.probs,sm.anchor.spatial)
     if(!anchors$has.pairs){
       sm.ups <- 0
     }

@@ -80,8 +80,7 @@ nt <- 2 #thinning rate
 #Custom sampler controls. The AC sampler is always included.
 use.SM <- TRUE
 sm.ups <- 100
-sm.anchor.probs <- c(0.05,0.10,0.85) #uniform, ambiguous, match-favoring
-sm.anchor.c <- 0.5
+sm.anchor.probs <- c(0.05,0.95) #uniform, match-favoring
 sm.anchor.spatial <- 1 #weight of spatial affinity in fixed anchor evidence
 sm.spatial <- 1 #weight of spatial affinity in sequential split allocation
 sm.ac.scale <- 1.5 #AC proposal SD multiplier, relative to sigma/sqrt(captures)
@@ -106,7 +105,7 @@ conf <- configureMCMC(Rmodel,nodes=c("D","lam0","sigma",setup$score.param),
 
 configure.SCR.samplers(conf,Rmodel,nimbuild,score.init,sigma.anchor=inits$sigma,samplers=samplers,
   z.ups=z.ups,sm.ups=sm.ups,sm.report=sm.report,sm.anchor.probs=sm.anchor.probs,
-  sm.anchor.c=sm.anchor.c,sm.anchor.spatial=sm.anchor.spatial,sm.spatial=sm.spatial,
+  sm.anchor.spatial=sm.anchor.spatial,sm.spatial=sm.spatial,
   sm.ac.scale=sm.ac.scale,sm.ac.uniform=sm.ac.uniform,id.uniform=id.uniform)
 
 conf$addSampler(target=c("lam0","sigma"),type="RW_block",control = list(adaptive=TRUE,tries=1),silent=TRUE)
@@ -137,6 +136,18 @@ plot(mcmc(mvSamples[500:nrow(mvSamples),])) #discarding some burnin here. Can't 
 #some targets
 print(c(N=data$N,n=data$n,D=D,lambda=D*area))
 
+#Inspect cumulative split-merge acceptance statistics.
+getSMdiagnostics <- function(){
+  d <- Cmcmc$samplerFunctions[[sm.idx]]$getDiagnostics()
+  out <- data.frame(anchor=rep(c("uniform","match-favoring"),each=2),
+                    move=rep(c("split","merge"),2),attempts=d[,1],accepted=d[,2],
+                    acceptance.rate=ifelse(d[,1]>0,d[,2]/d[,1],NA),
+                    mean.MH.prob=ifelse(d[,1]>0,d[,3]/d[,1],NA))
+  return(out)
+}
 if(use.SM){
-  print(Cmcmc$samplerFunctions[[sm.idx]]$getDiagnostics())
+  print(getSMdiagnostics(),row.names=FALSE)
+  #Optional: reset acceptance statistics without
+  #resetting the MCMC or discarding posterior samples.
+  #Cmcmc$samplerFunctions[[sm.idx]]$resetDiagnostics()
 }
