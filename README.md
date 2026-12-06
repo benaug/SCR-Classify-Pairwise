@@ -317,12 +317,6 @@ The joint TV tolerance of 0.03 is a configurable practical accuracy requirement:
 
 These checks rely on adequate mixing and a Markov chain CLT. No finite-chain test establishes stationarity or correctness for every dataset. Investigate persistent discrepancies across longer chains or seeds; do not rerun passing tests solely because an assessment was generated.
 
-### Testing status
-
-All 36 full configurations passed the automated autocorrelation-adjusted assessment before the latest encounter-history restructuring. The current explicit `M x J` and `M x J x K` representations and revised operation inputs require renewed compilation and posterior testing; the earlier results do not verify those changes.
-
-The current two-strategy split–merge anchor mixture (5% uniform, 95% match-favoring) requires renewed posterior testing; previous test results used the three-strategy implementation.
-
 ## Related work and repositories
 
 [Capture-Recapture-Classify-Pairwise](https://github.com/benaug/Capture-Recapture-Classify-Pairwise) is the classical nonspatial counterpart.
