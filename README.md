@@ -315,8 +315,6 @@ The automated assessment checks execution, saved-state consistency, reference po
 
 The joint TV tolerance of 0.03 is a configurable practical accuracy requirement: a TV distance at most 0.03 bounds the difference in probability of any posterior event by three percentage points. It is not a universal statistical cutoff. For new full results, nonoverlapping batch means of joint-state indicators at two batch lengths (50 and 100 batches) account approximately for autocorrelation. Gaussian multiplier simulations estimate an upper confidence bound on Monte Carlo error measured in TV distance (`mc.radius` in the output), and the larger estimate from the two batch lengths is used. The triangle inequality gives approximate bounds on the true posterior TV discrepancy by adding or subtracting this estimated Monte Carlo error bound from observed TV (with the lower bound constrained to be nonnegative). The confidence level is per configuration, not familywise. The assessment also screens for unvisited reference mass, half-chain joint TV disagreement and sensitivity to batch length. At least 10,000 retained draws are required for this batch-means assessment.
 
-These checks rely on adequate mixing and a Markov chain CLT. No finite-chain test establishes stationarity or correctness for every dataset. Investigate persistent discrepancies across longer chains or seeds; do not rerun passing tests solely because an assessment was generated.
-
 ## Related work and repositories
 
 [Capture-Recapture-Classify-Pairwise](https://github.com/benaug/Capture-Recapture-Classify-Pairwise) is the classical nonspatial counterpart.
