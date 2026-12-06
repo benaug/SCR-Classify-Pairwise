@@ -1,0 +1,118 @@
+#Run in a fresh R session from the repository root.
+source("sim.SCR.pairwise.obsPoisson.scorePoisson.R")
+
+buff <- 3
+X <- as.matrix(expand.grid(3:11,3:11))
+area <- get.area(X,buff)
+
+D <- 0.3
+
+lam0 <- 0.25
+sigma <- 0.5
+K <- 5
+
+seed <- 1
+
+lambda.match <- c(16,6)
+score.init <- c(16,6) #rough initial score means; can differ from simulation values
+
+data <- sim.SCR.pairwise.obsPoisson.scorePoisson(D=D,area=area,lam0=lam0,sigma=sigma,K=K,X=X,buff=buff,
+  lambda.match=lambda.match,seed=seed)
+
+print(c(N=data$N,n=data$n,n.samples=data$n.samples))
+
+library(nimble)
+library(coda)
+nimbleOptions(determinePredictiveNodesInModel=FALSE)
+nimbleOptions(buildInterfacesForCompiledNestedNimbleFunctions=TRUE)
+source("init.data.SCR.pairwise.obsPoisson.scorePoisson.R")
+source("Nimble Functions SCR pairwise obsPoisson scorePoisson.R")
+source("NimbleModel SCR pairwise obsPoisson scorePoisson.R")
+
+M <- 150
+if(M<=data$N){
+  stop("Increase M above simulated N.")
+}
+
+inits <- list(D=0.3,lam0=0.25,sigma=0.5)
+initTrue <- FALSE
+
+K1D <- rep(K,nrow(X)) #number of operating occasions by trap
+data$K1D <- K1D
+
+nimbuild <- init.data.SCR.pairwise.obsPoisson.scorePoisson(data=data,M=M,inits=inits,initTrue=initTrue,score.init=score.init)
+
+score.group <- NULL
+
+setup <- setup.SCR.model(nimbuild,inits,score.init,validated=FALSE,score.group=score.group)
+Niminits <- setup$Niminits
+constants <- setup$constants
+Nimdata <- setup$Nimdata
+
+parameters <- c("D","lambda","lam0","sigma",setup$score.param,"N","n")
+
+nt <- 2 #thinning rate
+
+#Custom sampler controls. The AC sampler is always included.
+use.SM <- TRUE
+sm.ups <- 100
+sm.anchor.probs <- c(0.05,0.10,0.85) #uniform, ambiguous, match-favoring
+sm.anchor.c <- 0.5
+sm.anchor.spatial <- 1 #weight of spatial affinity in fixed anchor evidence
+sm.spatial <- 1 #weight of spatial affinity in sequential split allocation
+sm.ac.scale <- 1.5 #AC proposal SD multiplier, relative to sigma/sqrt(captures)
+sm.ac.uniform <- 0.1 #uniform mixture weight in AC proposal
+id.uniform <- 0.05 #uniform mixture weight in fixed-N spatial ID proposals
+sm.report <- 0
+z.ups <- round(M*0.5)
+
+samplers <- c("ID","Z")
+if(use.SM){
+  samplers <- c(samplers,"SM")
+}
+
+start.time <- Sys.time()
+Rmodel <- nimbleModel(NimModel,constants=constants,data=Nimdata,inits=Niminits,check=FALSE)
+if(!is.finite(Rmodel$calculate())){
+  stop("Initial model log probability is not finite; check inits and initialization.")
+}
+
+conf <- configureMCMC(Rmodel,nodes=c("D","lam0","sigma",setup$score.param),
+  monitors=parameters,thin=nt,useConjugacy=FALSE)
+
+configure.SCR.samplers(conf,Rmodel,nimbuild,score.init,sigma.anchor=inits$sigma,samplers=samplers,
+  z.ups=z.ups,sm.ups=sm.ups,sm.report=sm.report,sm.anchor.probs=sm.anchor.probs,
+  sm.anchor.c=sm.anchor.c,sm.anchor.spatial=sm.anchor.spatial,sm.spatial=sm.spatial,
+  sm.ac.scale=sm.ac.scale,sm.ac.uniform=sm.ac.uniform,id.uniform=id.uniform)
+
+conf$addSampler(target=c("lam0","sigma"),type="RW_block",control = list(adaptive=TRUE,tries=1),silent=TRUE)
+
+if(use.SM){
+  sm.idx <- which(vapply(conf$getSamplers(),function(x){
+    return(x$name)
+  },character(1))=="IDSamplerSM")
+  stopifnot(length(sm.idx)==1)
+}
+
+Rmcmc <- buildMCMC(conf)
+Cmodel <- compileNimble(Rmodel)
+Cmcmc <- compileNimble(Rmcmc,project=Rmodel)
+
+start.time2 <- Sys.time()
+Cmcmc$run(2500,reset=FALSE) #can keep running this line to extend sampler
+end.time <- Sys.time()
+
+print(end.time-start.time)
+print(end.time-start.time2)
+
+print(check.SCR.state(Cmodel,nimbuild))
+
+mvSamples <- as.matrix(Cmcmc$mvSamples)
+plot(mcmc(mvSamples[500:nrow(mvSamples),])) #discarding some burnin here. Can't plot 1st sample which is all NA
+
+#some targets
+print(c(N=data$N,n=data$n,D=D,lambda=D*area))
+
+if(use.SM){
+  print(Cmcmc$samplerFunctions[[sm.idx]]$getDiagnostics())
+}
