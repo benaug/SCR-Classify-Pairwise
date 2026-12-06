@@ -11,7 +11,7 @@ lam0 <- 0.25
 sigma <- 0.5
 K <- 5
 
-seed <- 1
+seed <- NULL
 
 n.classifiers <- 3
 n.cat <- 3

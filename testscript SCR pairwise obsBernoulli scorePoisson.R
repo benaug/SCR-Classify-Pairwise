@@ -11,7 +11,7 @@ lam0 <- 0.25
 sigma <- 0.5
 K <- 5
 
-seed <- 1
+seed <- NULL
 
 lambda.match <- c(16,6)
 score.init <- c(16,6) #rough initial score means; can differ from simulation values
