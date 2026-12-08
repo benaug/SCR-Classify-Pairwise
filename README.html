@@ -235,6 +235,9 @@
   type="text/javascript"></script>
 </head>
 <body>
+<header id="title-block-header">
+<h1 class="title">SCR-Classify-Pairwise</h1>
+</header>
 <h1 id="scr-classify-pairwise">SCR-Classify-Pairwise</h1>
 <p>Latent-identity spatial capture-recapture (SCR) models that use
 pairwise match scores among observed samples. The models jointly
@@ -297,8 +300,7 @@ simulate, initialize, configure, compile and fit.</li>
 <p>Run the desired testscript from the repository root in a fresh R
 session. Restart R between versions because custom NIMBLE functions use
 common names. Each version is self-contained within its five scripts, so
-versions can be modified independently. The posterior test and automated
-test runner are repository-wide utilities. Requires NIMBLE and coda.</p>
+versions can be modified independently. Requires NIMBLE and coda.</p>
 <p>The standard and validation-enabled versions target the same
 posterior when no validation labels are supplied. Both use the
 component-based sampler architecture, with singleton components in
@@ -412,9 +414,7 @@ this conditional prior and their proposal probabilities.</p>
 centers remain in the model for all slots, including excluded
 individuals.</p>
 <p>Choose <code>M</code> large enough that posterior mass near the
-augmentation limit is negligible in an ecological analysis. The
-posterior tests deliberately use a small <code>M</code>, with the same
-truncation in the reference calculation and MCMC.</p>
+augmentation limit is negligible in an ecological analysis.</p>
 <p>Under homogeneous nonspatial detection (<span
 class="math inline">\(M_0\)</span>) and a Poisson abundance prior, the
 number of undetected individuals has a truncated Poisson full
@@ -559,6 +559,16 @@ inverse-probability weighting is required. This does not imply
 finite-sample unbiasedness, guarantee identifiability or remove the
 conditional-independence assumption for scores. Human validation errors
 would require a different model.</p>
+<p>The validation model also assumes that every selected pair can be
+definitively verified, or that, conditional on the observed scores and
+any other observed information used to select or verify pairs, the
+probability of obtaining a definitive label does not depend on whether
+the pair is truly a match or a nonmatch. Pairs that cannot be verified
+should be coded as unknown (0 or NA), not as nonmatches. If true matches
+and nonmatches differ in their probability of verification after
+conditioning on the observed data, the verification process is
+informative; ignoring it can bias inference. In this case, a model for
+the verification process or a different validation design is needed.</p>
 <p>Initialization uses complete-linkage clustering with minimum pairwise
 score LLRs, spatial weights calculated from component capture centroids,
 and hard compatibility constraints. The initializer never separates a
@@ -778,303 +788,6 @@ checked before accepting proposals.</li>
 mixture density; excluded-slot ACs are retained. See the spatial
 split–merge derivation for assumptions about state-space geometry.</li>
 </ul>
-<h2 id="posterior-tests-of-the-custom-samplers">Posterior tests of the
-custom samplers</h2>
-<p><code>numerical posterior test samplers.R</code> compares the MCMC
-distribution of abundance and unlabeled identity partitions against an
-independently calculated reference posterior. Detection,
-score-distribution and abundance-prior parameters are held fixed. This
-tests latent-state updates, not parameter recovery.</p>
-<h3 id="reference-posterior-calculation">Reference posterior
-calculation</h3>
-<ol type="1">
-<li>Construct a small fixed dataset with six samples and augmentation
-limit <code>M=7</code>. Integer scores include deliberately missing
-values; MultiCat can include a pair with only one classifier
-missing.</li>
-<li>Enumerate all 203 unlabeled partitions before constraints, discard
-incompatible partitions, and consider every feasible abundance from
-detected abundance <code>n</code> to <code>M</code>.</li>
-<li>Integrate each possible individual encounter likelihood over its
-uniformly distributed AC using tensor-product Gauss–Legendre quadrature,
-including a separate integral for all-zero histories. Calculate joint
-posterior probabilities using the Poisson abundance prior, score
-likelihood, encounter likelihood, combinatorial correction for sample
-assignments when applicable and the label multiplicity <span
-class="math inline">\(N!/(N-n)!\)</span>. Normalize over admissible
-partitions and N.</li>
-<li>Compile the selected model and run the specified samplers, always
-including ordinary AC updates. Discard burn-in and compare posterior
-frequencies with the reference. Relabel IDs by order of first appearance
-to remove arbitrary individual labels.</li>
-</ol>
-<p>The reference is computed at two quadrature orders and the joint TV
-difference must be below <code>1e-6</code> before running MCMC. This is
-a convergence diagnostic, not a rigorous quadrature error bound.</p>
-<p>The test includes samples from different traps in the same occasion,
-distinct samples in the same trap-occasion cell, an inactive
-trap-occasion in the Bernoulli test, unequal K1D in the Poisson test,
-integer missing scores and a deliberately small augmentation limit. The
-default missing-score pair is from the same trap on different occasions,
-so it is not structurally prohibited from matching. In the validation
-case, the known match is from different traps on the same occasion,
-explicitly testing the SCR-specific Bernoulli constraint. The Poisson
-test includes repeat captures of one individual in the same cell.</p>
-<h3 id="running-individual-tests">Running individual tests</h3>
-<p>Restart R (Ctrl+Shift+F10), open the posterior test from the
-repository root, edit the settings and source the script. Restart R
-between model variants.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>obs <span class="ot">&lt;-</span> <span class="st">&quot;Bernoulli&quot;</span> <span class="co">#&quot;Poisson&quot; or &quot;Bernoulli&quot;</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>score <span class="ot">&lt;-</span> <span class="st">&quot;Poisson&quot;</span> <span class="co">#&quot;Poisson&quot; or &quot;MultiCat&quot;</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>validation.mode <span class="ot">&lt;-</span> <span class="st">&quot;none&quot;</span> <span class="co">#&quot;none&quot;, &quot;zero&quot; or &quot;validate&quot;</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>samplers <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;Z&quot;</span>,<span class="st">&quot;SM&quot;</span>) <span class="co">#c(&quot;ID&quot;,&quot;Z&quot;), c(&quot;Z&quot;,&quot;SM&quot;) or c(&quot;ID&quot;,&quot;Z&quot;,&quot;SM&quot;)</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>niter <span class="ot">&lt;-</span> <span class="dv">300000</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>seed <span class="ot">&lt;-</span> <span class="dv">1</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>lambda.N <span class="ot">&lt;-</span> <span class="dv">4</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>napair <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">2</span>,<span class="dv">6</span>)</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>shared.score.pars <span class="ot">&lt;-</span> <span class="cn">FALSE</span> <span class="co">#MultiCat only</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>burn <span class="ot">&lt;-</span> <span class="fl">0.1</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>quad.order <span class="ot">&lt;-</span> <span class="dv">48</span></span></code></pre></div>
-<p>Use 1,000 iterations for a quick compilation and execution check,
-then longer chains for posterior comparisons. Test <code>ID+Z</code>,
-<code>Z+SM</code> and <code>ID+Z+SM</code> separately so that one
-identity-update mechanism cannot conceal deficiencies in another.
-Validation mode <code>none</code> uses the standard model;
-<code>zero</code> uses the validation-enabled implementation without
-labels; <code>validate</code> supplies a confirmed match and nonmatch.
-Standard and zero-validation versions should have the same reference
-posterior for identical data and parameters; their MCMC trajectories
-need not be identical. Increasing <code>lambda.N</code> (e.g., to 20)
-tests behavior near <code>M</code>. For MultiCat, test both shared and
-separate parameters.</p>
-<p>Use an unconstrained missing-score pair with reference match
-probability appreciably greater than zero and less than one to test
-missing-score handling. The pair in the example spans different
-occasions at the same trap. Set <code>napair &lt;- integer(0)</code> to
-disable deliberately missing scores.</p>
-<h3 id="interpreting-the-results">Interpreting the results</h3>
-<p>Total variation distance (TV) is half the sum of absolute differences
-in probability across the states of two distributions. It ranges from
-zero (identical distributions) to one (disjoint support).</p>
-<table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Output</th>
-<th>Interpretation</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>TV(N)</code></td>
-<td>Difference between reference and sampled marginal abundance
-distributions.</td>
-</tr>
-<tr class="even">
-<td><code>TV(partition)</code></td>
-<td>Difference between reference and sampled distributions of unlabeled
-identity partitions.</td>
-</tr>
-<tr class="odd">
-<td><code>TV(joint)</code></td>
-<td>Difference between reference and sampled joint distributions of
-abundance and identity partitions. This checks their association as well
-as their marginal distributions.</td>
-</tr>
-<tr class="even">
-<td><code>TV(half vs half)</code></td>
-<td>Difference between partition distributions in the two halves of the
-retained chain; an informal reference for Monte Carlo variability and
-mixing, not a formal significance test.</td>
-</tr>
-<tr class="odd">
-<td><code>E[N] reference</code> and <code>mcmc</code></td>
-<td>Reference and sampled posterior mean abundance. Agreement alone is
-insufficient to establish correctness.</td>
-</tr>
-<tr class="even">
-<td><code>Missing-score pair match probability</code></td>
-<td>Reference and sampled probability that the deliberately
-missing-score pair shares an identity.</td>
-</tr>
-<tr class="odd">
-<td><code>N reference</code> and <code>N MCMC</code></td>
-<td>Reference and sampled probabilities for each feasible abundance, in
-increasing order.</td>
-</tr>
-<tr class="even">
-<td>Top six partitions</td>
-<td>Reference and sampled probabilities of the six most probable
-reference partitions. For example, <code>122314</code> assigns samples 1
-and 5 to one individual, samples 2 and 3 to another, and samples 4 and 6
-to two other individuals.</td>
-</tr>
-<tr class="odd">
-<td>State check / stored and recalculated log probability</td>
-<td>Cached model log probability and the result of recalculating it at
-the final state; these should agree numerically. The script also checks
-sampled support and final ID, encounter history, capture count,
-membership, and abundance consistency.</td>
-</tr>
-</tbody>
-</table>
-<p><code>check.SCR.state()</code> independently reconstructs encounter
-histories and checks membership, abundance, validation, Bernoulli
-trap-occasion constraints, AC support, cached rate/probability vectors
-and stored versus recalculated log probability.</p>
-<p>Agreement provides evidence of sampler correctness for tested cases,
-not a proof for all datasets or evidence of adequate parameter recovery
-or mixing on realistic datasets.</p>
-<h3 id="automated-testing-and-assessment">Automated testing and
-assessment</h3>
-<p>Open the self-contained <code>run all tests.R</code> in RStudio from
-the repository root. The same runner works in the CR and SCR
-repositories and detects the model family. No additional packages are
-needed for the runner itself; individual tests require the model
-dependencies.</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>test.level <span class="ot">&lt;-</span> <span class="st">&quot;full&quot;</span> <span class="co">#&quot;quick&quot; or &quot;full&quot;</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>n.cores <span class="ot">&lt;-</span> <span class="dv">4</span></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>niter.quick <span class="ot">&lt;-</span> <span class="dv">1000</span></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>niter.full <span class="ot">&lt;-</span> <span class="dv">300000</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>seeds <span class="ot">&lt;-</span> <span class="dv">1</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>tv.tolerance <span class="ot">&lt;-</span> <span class="fl">0.03</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>half.tolerance <span class="ot">&lt;-</span> <span class="fl">0.03</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>assessment.confidence <span class="ot">&lt;-</span> <span class="fl">0.99</span></span></code></pre></div>
-<p>The default grid contains 36 configurations: two observation models,
-two score distributions, three validation modes and three sampler
-combinations. Each runs in a separate R process. Quick tests use fewer
-iterations to detect initialization, compilation, execution and
-state-consistency failures early; full tests perform the same checks and
-assess posterior agreement. Quick tests are optional. Expand the grid
-with <code>lambda.N.values &lt;- c(4,20)</code>,
-<code>shared.score.values &lt;- c(FALSE,TRUE)</code>, additional seeds
-or missing-score pairs (<code>napairs</code>). Score grouping is tested
-only where relevant. Parameter recovery simulations are not
-included.</p>
-<p>The script ends with:</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>test.summary <span class="ot">&lt;-</span> <span class="fu">run.tests</span>()</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>test.assessment <span class="ot">&lt;-</span> <span class="fu">assess.tests</span>()</span></code></pre></div>
-<p>Source the entire script to run and assess tests. To assess existing
-results without rerunning MCMC, load the settings and function
-definitions and execute only the last line. Both calls use
-<code>test.level</code> to select the results directory.</p>
-<p>Results are saved in <code>automated tests/quick/</code> or
-<code>automated tests/full/</code>:</p>
-<ul>
-<li><code>test.summary.csv</code>: settings, execution status,
-warnings/errors, elapsed time and posterior diagnostics.</li>
-<li><code>test.results.rds</code>: reference and sampled posterior
-distributions, state checks and ordered joint-state indices in newer
-runs.</li>
-<li>Per-configuration <code>test.log</code>, <code>settings.rds</code>
-and <code>result.rds</code>: detailed output and resumable results.</li>
-<li><code>test.assessment.csv</code> and
-<code>test.assessment.rds</code>: automated verdicts and reasons.</li>
-</ul>
-<p>A failed or crashed process does not stop the remaining
-configurations. With <code>resume &lt;- TRUE</code>, successful
-configurations are skipped if settings, source hashes and software
-versions match. Set <code>resume &lt;- FALSE</code> to rerun. Editing
-source files or changing iteration counts can invalidate previous
-results.</p>
-<p>The automated assessment checks execution, saved-state consistency,
-reference posterior equivalence between standard and zero-validation
-versions when both are available, and SCR quadrature convergence,
-posterior agreement. A status of <code>completed</code> means execution
-and state checks succeeded, not that posterior agreement is
-established.</p>
-<table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Verdict</th>
-<th>Interpretation</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>QUICK_PASS</code></td>
-<td>Execution, state and available reference checks passed; posterior
-accuracy not assessed.</td>
-</tr>
-<tr class="even">
-<td><code>PASS</code></td>
-<td>Observed joint TV is consistent with estimated Monte Carlo error,
-the estimated upper bound on the true posterior TV discrepancy is within
-tolerance, and no mixing warning was flagged.</td>
-</tr>
-<tr class="odd">
-<td><code>SCREEN_PASS</code></td>
-<td>Older results without ordered draws meet joint and half-chain
-partition TV tolerances; this is a practical screen, not an
-autocorrelation-adjusted pass.</td>
-</tr>
-<tr class="even">
-<td><code>REVIEW_SCREEN</code></td>
-<td>Older results exceed a screening tolerance; obtain ordered draws for
-a more informative assessment.</td>
-</tr>
-<tr class="odd">
-<td><code>REVIEW_POSTERIOR</code></td>
-<td>Discrepancy exceeds estimated Monte Carlo uncertainty, even if
-practically small.</td>
-</tr>
-<tr class="even">
-<td><code>INCONCLUSIVE</code></td>
-<td>Insufficient precision or a mixing warning; longer runs, different
-initial states or improved proposals may be needed.</td>
-</tr>
-<tr class="odd">
-<td><code>FAIL_POSTERIOR</code></td>
-<td>Discrepancy exceeds the practical tolerance after accounting for
-estimated Monte Carlo uncertainty.</td>
-</tr>
-<tr class="even">
-<td><code>FAIL_EXECUTION</code>, <code>FAIL_STATE</code>,
-<code>FAIL_REFERENCE</code>, <code>FAIL_ASSESSMENT</code>,
-<code>INCOMPLETE</code></td>
-<td>Inspect the reason and corresponding test log.</td>
-</tr>
-</tbody>
-</table>
-<p>The joint TV tolerance of 0.03 is a configurable practical accuracy
-requirement: a TV distance at most 0.03 bounds the difference in
-probability of any posterior event by three percentage points. It is not
-a universal statistical cutoff. For new full results, nonoverlapping
-batch means of joint-state indicators at two batch lengths (50 and 100
-batches) account approximately for autocorrelation. Gaussian multiplier
-simulations estimate an upper confidence bound on Monte Carlo error
-measured in TV distance (<code>mc.radius</code> in the output), and the
-larger estimate from the two batch lengths is used. The triangle
-inequality gives approximate bounds on the true posterior TV discrepancy
-by adding or subtracting this estimated Monte Carlo error bound from
-observed TV (with the lower bound constrained to be nonnegative). The
-confidence level is per configuration, not familywise. The assessment
-also screens for unvisited reference mass, half-chain joint TV
-disagreement and sensitivity to batch length. At least 10,000 retained
-draws are required for this batch-means assessment.</p>
-<p>These checks rely on adequate mixing and a Markov chain CLT. No
-finite-chain test establishes stationarity or correctness for every
-dataset. Investigate persistent discrepancies across longer chains or
-seeds; do not rerun passing tests solely because an assessment was
-generated.</p>
-<h3 id="testing-status">Testing status</h3>
-<p>All 36 full configurations passed the automated
-autocorrelation-adjusted assessment before the latest encounter-history
-restructuring. The current explicit <code>M x J</code> and
-<code>M x J x K</code> representations and revised operation inputs
-require renewed compilation and posterior testing; the earlier results
-do not verify those changes.</p>
-<p>The current two-strategy split–merge anchor mixture (5% uniform, 95%
-match-favoring) requires renewed posterior testing; previous test
-results used the three-strategy implementation.</p>
 <h2 id="related-work-and-repositories">Related work and
 repositories</h2>
 <p><a

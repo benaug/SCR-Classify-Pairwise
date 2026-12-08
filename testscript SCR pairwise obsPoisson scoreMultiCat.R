@@ -128,8 +128,6 @@ end.time <- Sys.time()
 print(end.time-start.time)
 print(end.time-start.time2)
 
-print(check.SCR.state(Cmodel,nimbuild))
-
 mvSamples <- as.matrix(Cmcmc$mvSamples)
 plot(mcmc(mvSamples[500:nrow(mvSamples),])) #discarding some burnin here. Can't plot 1st sample which is all NA
 

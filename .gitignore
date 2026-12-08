@@ -1,0 +1,12 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+automated tests/
+
+#Local sampler testing
+/run all tests.R
+/numerical posterior test samplers.R
+/README-testing.md
+old files/
+*.Rproj
